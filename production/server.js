@@ -75,7 +75,7 @@ function background(excludeId) {
 const toolStatus = { WebFetch: '在看你发的链接…', WebSearch: '在查资料…', Read: '在看图片…' };
 
 function appKnowledge(environment={}) {
-  return require('./app-capabilities')({proactive:presence.prefs(),blocked:lifeSystem.prefs().blocked,voiceReady:voiceSystem.publicConfig().ready,route:chatRoutes.active(),line1Ready:chatRoutes.ready(chatRoutes.config('backup')),line2Ready:chatRoutes.ready(chatRoutes.config('backup2')),line3Ready:chatRoutes.ready(chatRoutes.config('backup3'))})+(environment?.isolated?'':douyin.context(!!environment?.proactive)+douyinDM.context());
+  return require('./app-capabilities')({proactive:presence.prefs(),blocked:lifeSystem.prefs().blocked,voiceReady:voiceSystem.publicConfig().ready,route:chatRoutes.active(),line1Ready:chatRoutes.ready(chatRoutes.config('backup')),line2Ready:chatRoutes.ready(chatRoutes.config('backup2')),line3Ready:chatRoutes.ready(chatRoutes.config('backup3'))})+(environment?.isolated?'':douyin.context(!!environment?.proactive)+douyinDM.context()+circle.context());
 }
 
 async function askClaude(body, { excludeId, onDelta, onStatus, environment } = {}) {
@@ -146,10 +146,10 @@ async function backupChat(last, candyContext, extra, b=backup(), environment) {
   return backupComplete(chatMessages(candyContext,extra,environment),b,environment);
 }
 // 生成一段不进聊天记录的文字（日记、朋友圈、评论）
-async function compose(task, image) {
-  if (backup().chat && backupReady()) { const messages = backupContext(); messages.push({role:'user',content:backupContent({role:'me',text:'【系统任务】'+task,image})}); return backupComplete(messages); }
+async function compose(task, image, environment) {
+  if (backup().chat && backupReady()) { const messages = backupContext(); messages.push({role:'user',content:backupContent({role:'me',text:'【系统任务】'+task,image})}); return backupComplete(messages,backup(),environment); }
   const note = image ? `\n（她附的图片在这里：${path.join(UPLOADS, image)}）` : '';
-  return (await askClaude('【系统任务】' + task + note)).text;
+  return (await askClaude('【系统任务】' + task + note,{environment})).text;
 }
 
 const runIsolated = require('./isolated');
@@ -289,6 +289,7 @@ const douyinDM=require('./douyin-dm')({kv,readBody,json:(...a)=>json(...a),fail:
  }
 });
 douyinDM.start();
+const circle=require('./circle')({db,kv,readBody,json:(...a)=>json(...a),fail:(...a)=>fail(...a),compose:async(...a)=>stickerSystem.decode(await compose(...a)).text,isBusy:()=>busy||folding,isBlocked:()=>lifeSystem.prefs().blocked});circle.start();
 
 
 
@@ -420,6 +421,7 @@ async function route(req, res) {
     return issue(res);
   }
   if (!authed(req)) throw fail(401, '请先输入口令');
+  if(await circle.route(req,res,url))return;
   if(await douyinDM.route(req,res,url))return;
   if(await douyin.route(req,res,url))return;
   if(await worldbook.route(req,res,url))return;
@@ -539,8 +541,8 @@ async function route(req, res) {
   const diaryDel = /^DELETE \/api\/diary\/(\d+)$/.exec(key);
   if (diaryDel) { db.prepare('DELETE FROM diary WHERE id = ?').run(Number(diaryDel[1])); return json(res, 200, { ok: true }); }
 
-  const moment = (id) => db.prepare('SELECT * FROM moments WHERE id = ?').get(id);
-  if (key === 'GET /api/moments') return json(res, 200, { moments: db.prepare('SELECT * FROM moments ORDER BY id DESC').all() });
+  const moment = (id) => circle.decorate(db.prepare('SELECT * FROM moments WHERE id = ?').get(id));
+  if (key === 'GET /api/moments') return json(res, 200, { moments: db.prepare('SELECT * FROM moments ORDER BY id DESC').all().map(circle.decorate) });
   if (key === 'POST /api/moments') {
     const body = await readBody(req);
     const text = String(body.text || '').trim().slice(0, 2000); const image = body.image ? saveDataUrl(body.image, 'mo') : null;
@@ -557,7 +559,7 @@ async function route(req, res) {
   if (momentAct) {
     const id = Number(momentAct[2]); const m = moment(id);
     if (!m) throw fail(404, '这条朋友圈不在了');
-    if (momentAct[1] === 'DELETE') db.prepare('DELETE FROM moments WHERE id = ?').run(id);
+    if (momentAct[1] === 'DELETE') {db.prepare('DELETE FROM moment_comments WHERE moment_id=?').run(id);db.prepare('DELETE FROM moments WHERE id = ?').run(id);}
     else if (momentAct[3] === 'like') db.prepare('UPDATE moments SET liked = ? WHERE id = ?').run(m.liked ? 0 : 1, id);
     else if (momentAct[3] === 'comment') {
       const text = await compose(`她刚发了一条只有你们两个人能看到的朋友圈：\n「${m.text || '（只有图片）'}」\n请你在下面留一条评论，一两句话，就像你平时会说的那样。${m.image ? '先看一眼她附的图片。' : ''}只输出评论内容。`, m.image);
@@ -568,7 +570,7 @@ async function route(req, res) {
 
 
   if (key === 'GET /api/export') {
-    const data = { douyin:douyin.publicState(), douyinDM:douyinDM.publicState(), worldbook:worldbook.state(), monopoly:monopolySystem.export(), candy: await candySystem.export(), life: lifeSystem.export(), lifePrefs: lifeSystem.prefs(), stickers: db.prepare('SELECT * FROM stickers ORDER BY id').all(), reading: { books: db.prepare('SELECT * FROM reading_books').all(), notes: db.prepare('SELECT * FROM reading_notes').all(), chat: db.prepare('SELECT * FROM reading_chat').all() }, exportedAt: new Date().toISOString(), profile: profile(), memory: kv.get('memory', ''), messages: db.prepare('SELECT * FROM messages ORDER BY id').all(), diary: db.prepare('SELECT * FROM diary ORDER BY id').all(), moments: db.prepare('SELECT * FROM moments ORDER BY id').all() };
+    const data = { douyin:douyin.publicState(), douyinDM:douyinDM.publicState(), momentComments:circle.export(), worldbook:worldbook.state(), monopoly:monopolySystem.export(), candy: await candySystem.export(), life: lifeSystem.export(), lifePrefs: lifeSystem.prefs(), stickers: db.prepare('SELECT * FROM stickers ORDER BY id').all(), reading: { books: db.prepare('SELECT * FROM reading_books').all(), notes: db.prepare('SELECT * FROM reading_notes').all(), chat: db.prepare('SELECT * FROM reading_chat').all() }, exportedAt: new Date().toISOString(), profile: profile(), memory: kv.get('memory', ''), messages: db.prepare('SELECT * FROM messages ORDER BY id').all(), diary: db.prepare('SELECT * FROM diary ORDER BY id').all(), moments: db.prepare('SELECT * FROM moments ORDER BY id').all() };
     res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'content-disposition': `attachment; filename="our-home-${new Date().toISOString().slice(0, 10)}.json"` });
     return res.end(JSON.stringify(data, null, 2));
   }

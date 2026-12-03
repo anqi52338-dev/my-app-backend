@@ -39,6 +39,17 @@ module.exports=function({kv,readBody,json,fail,isBusy,restart}) {
     state,
     prompt:()=>context(state()),
     async route(req,res,url){
+      if(url.pathname==='/api/worldbook/import'&&req.method==='POST'){
+        const body=await readBody(req);if(isBusy())throw fail(409,'正在回复，请结束后导入');
+        if(typeof body.name!=='string'||typeof body.data!=='string'||body.data.length>11200000)throw fail(400,'文件无效或超过 8MB');
+        const before=state();if(body.revision!==before.revision)throw fail(409,'世界书已更新，请重新载入后导入');
+        const result=await new Promise((resolve,reject)=>{const child=require('node:child_process').execFile(process.env.PYTHON||'python3',[require('node:path').join(__dirname,'worldbook-import.py')],{timeout:20000,maxBuffer:3*1024*1024,env:{...process.env,PYTHONUTF8:'1'}},(e,out)=>{if(e)return reject(fail(400,'文件读取超时或失败'));try{const r=JSON.parse(out);if(r.error)throw fail(400,r.error);resolve(r);}catch(e){reject(e);}});child.stdin.on('error',()=>{});child.stdin.end(JSON.stringify(body));});
+        if(isBusy())throw fail(409,'正在回复，请结束后重试');
+        const current=state();if(current.revision!==before.revision)throw fail(409,'读取期间世界书已被修改，请重新载入');
+        const stem=body.name.replace(/\.[^.]+$/,'').slice(0,45)||'导入世界书';
+        const added=result.chunks.map((content,i)=>({id:require('node:crypto').randomUUID(),name:stem+(result.chunks.length>1?' · '+(i+1):''),content}));
+        const next=validate({...current,books:[...current.books,...added]},current);kv.set('worldbook',next);json(res,200,{...next,imported:added.length});return true;
+      }
       if(url.pathname!=='/api/worldbook')return false;
       if(req.method==='GET'){json(res,200,state());return true;}
       if(req.method!=='PUT')throw fail(405,'请使用保存按钮更新世界书');
