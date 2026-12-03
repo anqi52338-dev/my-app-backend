@@ -9,8 +9,16 @@ assert.throws(()=>wb.validate({...state,revision:0},state),e=>e.status===409);
 assert.throws(()=>wb.validate({...state,books:[...state.books,state.books[0]]},state),/重复/);
 assert.throws(()=>wb.validate({...state,schemes:[{id:'s',name:'方案',bookIds:['missing']}]},state),/不存在/);
 assert.throws(()=>wb.validate({...state,books:[{id:'a',name:'',content:''}]},state),/名称/);
-assert.throws(()=>wb.validate({...state,books:[{id:'a',name:'a',content:'x'.repeat(20001)}]},state),/20000/);
-assert.throws(()=>wb.validate({...state,books:[{id:'a',name:'a',content:'x'.repeat(15000)},{id:'b',name:'b',content:'y'.repeat(15000)}],schemes:[{id:'s',name:'s',bookIds:['a','b']}],activeSchemeId:'s'},state),/24000/);
+const manyBooks=Array.from({length:80},(_,i)=>({id:'book'+i,name:'世界'+i,content:'背景'+i+'：'+String(i%10).repeat(i===0?500001:1000)}));
+const manySchemes=Array.from({length:40},(_,i)=>({id:'scheme'+i,name:'方案'+i,bookIds:manyBooks.map(b=>b.id)}));
+const large=wb.validate({...empty,books:manyBooks,schemes:manySchemes,activeSchemeId:'scheme0'},empty);
+assert.equal(large.books.length,80);assert.equal(large.schemes.length,40);assert.equal(large.schemes[0].bookIds.length,80);
+const serialized=wb.context(large),payload=JSON.parse(serialized.slice(serialized.indexOf('{'),serialized.lastIndexOf('}')+1));
+assert.deepEqual(payload.books,manyBooks.map(({name,content})=>({name,content})));assert.ok(serialized.length>500000);
+assert.throws(()=>wb.validate({...empty,books:null},empty),/列表格式/);
+assert.throws(()=>wb.validate({...empty,schemes:null},empty),/列表格式/);
+assert.throws(()=>wb.validate({...empty,books:[{id:'a',name:'a',content:3}]},empty),/必须是文字/);
+assert.throws(()=>wb.validate({...large,schemes:[{id:'scheme0',name:'方案',bookIds:['book0','book0']}]},large),/重复/);
 let busy=false,restarts=0,stored=empty,response;
 const service=wb({kv:{get:()=>stored,set:(k,v)=>stored=v},readBody:async req=>req.body,json:(res,status,value)=>response={status,value},fail:(status,msg)=>Object.assign(new Error(msg),{status}),isBusy:()=>busy,restart:()=>restarts++});
 (async()=>{
