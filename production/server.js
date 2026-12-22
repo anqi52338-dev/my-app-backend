@@ -58,7 +58,7 @@ const stickerSystem = require('./stickers')({ db, uploads: UPLOADS, readBody, js
 const CHAT_STYLE = "聊天显示格式独立于角色设定：像微信一样按意思分成两到四条短消息，短消息之间空一行。很短的确认可以只有一条，不要为了分条重复内容或添加废话；需要详细解释时可以适当增加长度。不要用 Markdown、列表或标题。";
 function systemPrompt() {
   const p = profile();
-  return `${p.persona}${emotion.prompt(p)}${worldbook.prompt()}
+  return `${p.persona}${emotion.prompt(p)}
 
 ——
 【怎么聊】你正在一个叫「我们的家」的私人聊天小手机里和她发消息，她叫你「${p.hisName}」。口语、自然。${CHAT_STYLE}
@@ -79,6 +79,7 @@ function appKnowledge(environment={}) {
 }
 
 async function askClaude(body, { excludeId, onDelta, onStatus, environment } = {}) {
+  if(excludeId)body=worldbook.prompt(db.prepare('SELECT text FROM messages WHERE id=?').get(excludeId)?.text||'')+body;
   body=appKnowledge(environment)+(await presence.context(environment))+body;
   const p = profile();
   return claude.ask({
@@ -99,7 +100,11 @@ async function backupComplete(messages, b = backup(), environment) {
     body: JSON.stringify({ model: b.model, messages, stream: false, max_tokens: b.maxTokens }),
   });
   const data = await res.json().catch(() => ({}));
-  if(res.ok&&b.slot)kv.set('cacheUsage:'+b.slot,require('./prompt-cache').usage(data));
+  if(b.slot){
+    const usage={...require('./prompt-cache').usage(data),ts:Date.now(),status:res.status,slot:b.slot,proactive:!!environment?.proactive};
+    if(res.ok)kv.set('cacheUsage:'+b.slot,usage);
+    kv.set('recentApiUsage',[...kv.get('recentApiUsage',[]).slice(-199),usage]);
+  }
   if (res.status === 402) throw new Error('API 余额或密钥可用预算不足以覆盖本次请求。可先降低最大输出长度；如果仍失败，再检查账户余额和密钥限额。');
   if (!res.ok) throw new Error(data?.error?.message || `备用 API 返回 ${res.status}`);
   const content = data?.choices?.[0]?.message?.content;
@@ -113,9 +118,11 @@ async function backupComplete(messages, b = backup(), environment) {
 function backupContext(extra, options={}) {
   const p = profile();
   const history = require('./chat-history')(db,options);
+  const topic=history.filter(m=>m.role==='me'&&m.text).slice(-2).map(m=>m.text.slice(-180)).join(' ');
+  const passages=options.proactive||options.task?'':worldbook.prompt(topic);
   const times=history.map((m,i)=>`${i+1}. ${m.role==='me'?'她':'你'}：${presence.stamp(m.ts)}`).join('\n');
-  const system = `${p.persona}${emotion.prompt(p)}${worldbook.prompt()}\n\n你正在私人聊天小手机里和她发消息，她叫你「${p.hisName}」。口语、自然。${CHAT_STYLE}\n\n你记得的事：\n${kv.get('memory', '').trim() || '（还没有）'}`;
-  const messages = [{ role: 'system', content: system, _runtimeContext:'\n【历史消息时间备注｜不要照抄】\n'+times+'\n' }, ...history.map((m) => ({ role: m.role === 'me' ? 'user' : 'assistant', content: backupContent(m,options) }))];
+  const system = `${p.persona}${emotion.prompt(p)}\n\n你正在私人聊天小手机里和她发消息，她叫你「${p.hisName}」。口语、自然。${CHAT_STYLE}\n\n你记得的事：\n${kv.get('memory', '').trim() || '（还没有）'}`;
+  const messages = [{ role: 'system', content: system, _runtimeContext:passages+'\n【历史消息时间备注｜不要照抄】\n'+times+'\n' }, ...history.map((m) => ({ role: m.role === 'me' ? 'user' : 'assistant', content: backupContent(m,options) }))];
   if (extra) messages.push({ role: 'user', content: extra });
   return messages;
 }
@@ -147,7 +154,7 @@ async function backupChat(last, candyContext, extra, b=backup(), environment) {
 }
 // 生成一段不进聊天记录的文字（日记、朋友圈、评论）
 async function compose(task, image, environment) {
-  if (backup().chat && backupReady()) { const messages = backupContext(); messages.push({role:'user',content:backupContent({role:'me',text:'【系统任务】'+task,image})}); return backupComplete(messages,backup(),environment); }
+  if (backup().chat && backupReady()) { const messages = backupContext(undefined,{task:true}); messages.push({role:'user',content:backupContent({role:'me',text:'【系统任务】'+task,image})}); return backupComplete(messages,backup(),environment); }
   const note = image ? `\n（她附的图片在这里：${path.join(UPLOADS, image)}）` : '';
   return (await askClaude('【系统任务】' + task + note,{environment})).text;
 }

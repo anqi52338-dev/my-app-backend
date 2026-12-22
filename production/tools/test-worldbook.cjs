@@ -28,3 +28,10 @@ const service=wb({kv:{get:()=>stored,set:(k,v)=>stored=v},readBody:async req=>re
  await service.route({method:'PUT',body:{...stored,books:[...stored.books,{id:'c',name:'不用的书',content:'abc'}]}},null,url);assert.equal(restarts,1);
  console.log('Worldbook selection, validation, concurrency, busy guard and session reset tests passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+const searchState={...large,books:[...manyBooks,{id:'off',name:'禁用',content:'月亮书屋绝密'}]};
+searchState.books[0]={...manyBooks[0],content:'旧'.repeat(500000)+'\n月亮书屋在松林街\n'+('月亮书屋'+'星'.repeat(300)+'\n').repeat(20)};
+const picked=wb.excerpts(searchState,'月亮书屋在哪里');
+assert.match(picked,/松林街/);assert.doesNotMatch(picked,/绝密/);assert.ok(picked.length<=1600);
+assert.equal(wb.excerpts(searchState,'早安呀'),'');
+assert.equal(wb.excerpts({...searchState,activeSchemeId:null},'月亮书屋'),'');
