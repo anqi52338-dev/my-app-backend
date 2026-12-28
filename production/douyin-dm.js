@@ -15,7 +15,7 @@ module.exports=function({kv,readBody,json,fail,parent,isBusy,respond,items}){
  async function tick(){const id=identity(),p=prefs();if(!id||(!p.replyEnabled&&!p.mirrorVideos)||isBusy()||(Date.now()-(state().lastPoll||0)<18000||Date.now()<(state().retryAt||0)))return;await parent.exclusive(async()=>{
  let s=state();if(['replying','sending'].includes(s.status)||s.outbox.some(x=>x.status==='sending')){pause(s,'上次私信处理结果待核实，已暂停，避免重复发送');return;}
  s.lastPoll=Date.now();save(s);
- if(p.replyEnabled){try{const r=await parent.bridge(accountBody('dm-read'));if(r.identity?.secUid!==id.secUid){pause(s,'收件人身份不匹配，已停止');return;}const list=r.messages||[];const previous=[...(s.snapshot||[])];
+ if(p.replyEnabled){try{const r=await parent.bridge(accountBody('dm-read',{recover:s.status==='error'&&/TimeoutError|连接浏览器/.test(s.error||'')}));if(r.identity?.secUid!==id.secUid){pause(s,'收件人身份不匹配，已停止');return;}const list=r.messages||[];const previous=[...(s.snapshot||[])];
  if(!s.chronological&&r.reversedDom)previous.reverse();
  s.chronological=true;
  const fresh=appended(previous,list);if(fresh===null){s.snapshot=list.map(x=>x.signature);s.error='会话加载发生变化，已重新建立位置；请发一条新消息';save(s);return;}

@@ -1,5 +1,5 @@
 {
-  "snapshot": "20261228T130102Z",
+  "snapshot": "20261228T131726Z",
   "sha256": {
     "server.js": "b327551bcfe9a44c32eaf8b62b9d26109a2db5b376790c3ab0fd33a0a405c9b6",
     "claude.js": "3edaa7a18ad3ffa63756c7ecf26850dd771cd3541aec1a568cff4f28b118159b",
@@ -60,9 +60,9 @@
     "public/worldbook.js": "eb71724c88c256ead1405da772cf9469e7e32a121090f9fbee0011566b18fd9c",
     "public/worldbook.css": "55aa6b30ca8711c3a82833c7bb1673c9787dccbcc4a8a2ddbde1d0cf8cf623d9",
     "douyin.js": "cac3e114a0ca4944e0ab0d258f0202617d89f7f4bc21fb23bbfbd7d921be4a8e",
-    "douyin-bridge.py": "28b9ff75f481f51f240cc49956e32ae7f14647c244abc1ac8a5e747369c3b6fb",
+    "douyin-bridge.py": "3765a88e0d1faa651ff9e1bffdc7ebdc86d44993674cc87a21b4beabdbf91a7b",
     "public/douyin.js": "740579e8b7cc6b434674a91d7bcb3cb823388ebb792b785cf3bf78065b4e7196",
-    "douyin-dm.js": "b337184c4e9c9c8c0844d95d371adc426f301530ced093ca1ac2334840886a8e",
+    "douyin-dm.js": "85213384e5546aea29e5a78589b5225448b770e437f241ba3bf2c3ac0311576f",
     "worldbook-import.py": "b2fa3233c6e1438d231c9ec7c4351dfb126cb43ca9795def962e1dbd72081119",
     "circle.js": "1aa0b4c59acfe09ab090cba40995c8babb5f31764dccf5a92beb9f893305fd37",
     "public/circle.js": "a21cdeb3fa961056e75e8c61e63a0715187520cf0ad76c4ec703a4f79b3ec4ca",

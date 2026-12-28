@@ -20,6 +20,22 @@ try:
     page=next((x for x in c.pages if x.url.startswith('https://www.douyin.com/') and '/user/' not in x.url),None)
     if not page:fail('请在服务器的原登录窗口打开抖音推荐页后重试')
     page.evaluate("window.name='ourhome-dm'")
+   if action=='dm-read' and BODY.get('recover') and not page.locator('[id^=login-full-panel]:visible,[id^=login-full-panel] > *:visible,iframe[src*=captcha]:visible').count() and '验证' not in page.title():
+    if not page.evaluate("Array.from(document.querySelectorAll('[contenteditable=true],textarea')).some(e=>(e.value||e.innerText||'').replaceAll('\u200b','').trim())"):
+     old=page;fresh=c.new_page()
+     try:
+      fresh.route('**/*',lambda r:r.abort() if r.request.resource_type=='media' else r.continue_())
+      fresh.goto('https://www.douyin.com/',wait_until='commit',timeout=20000)
+      fresh.locator('[data-e2e=im-entry]').first.wait_for(state='visible',timeout=18000)
+      fresh.wait_for_timeout(3500)
+      fresh.evaluate("window.name='ourhome-dm'")
+      old.evaluate("window.name='ourhome-idle'")
+      page=fresh
+      if old.evaluate("window.__ourhomeInbox===true"):old.close()
+      else:old.goto('about:blank',wait_until='commit')
+      page.evaluate('window.__ourhomeInbox=true')
+     finally:
+      if page!=fresh:fresh.close()
    page.bring_to_front()
    login=page.locator('[id^="login-full-panel"],[id^="login-full-panel"] > *')
    if any(login.nth(i).is_visible() for i in range(login.count())):fail('抖音需要重新登录或身份验证，私信已暂停；请在服务器桌面完成后保存开关恢复')
@@ -41,7 +57,7 @@ try:
      if '验证' in page.title() or page.locator('iframe[src*=captcha]:visible,[id^=login-full-panel]:visible,[id^=login-full-panel] > *:visible').count():
       fail('抖音需要重新登录或身份验证，请到服务器浏览器完成')
      if attempt or action=='dm-send':raise
-     if page.evaluate("Array.from(document.querySelectorAll('[contenteditable=true],textarea')).some(e=>(e.value||e.innerText||'').trim())"):
+     if page.evaluate("Array.from(document.querySelectorAll('[contenteditable=true],textarea')).some(e=>(e.value||e.innerText||'').replaceAll('\u200b','').trim())"):
       fail('抖音页面有草稿，未刷新，请在服务器浏览器检查')
      STAGE='重新加载私信页面'
      page.goto('https://www.douyin.com/',wait_until='commit',timeout=20000)
@@ -67,8 +83,8 @@ try:
     popup=None
     try:
      STAGE='打开联系人主页'
-     with page.expect_popup(timeout=5000) as event:header.click(timeout=4000)
-     popup=event.value;STAGE='等待主页导航';popup.wait_for_url(re.compile(r'https://www\.douyin\.com/user/'),timeout=8000)
+     with page.expect_popup(timeout=13000) as event:header.click(timeout=9000)
+     popup=event.value;STAGE='等待主页导航';popup.wait_for_url(re.compile(r'https://www\.douyin\.com/user/'),wait_until='commit',timeout=15000)
      STAGE='核对固定身份';parsed=urlparse(popup.url)
      if parsed.scheme!='https' or parsed.hostname!='www.douyin.com' or not parsed.path.startswith('/user/'):continue
      sec=parsed.path.split('/user/',1)[1].strip('/')
