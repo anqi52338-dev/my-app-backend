@@ -108,19 +108,20 @@ try:
    STAGE='填写私信输入';editor.fill(text)
    if BODY.get('dryRun'):
     editor.fill('');print(json.dumps({'status':'prepared','recipientVerified':True}));sys.exit(0)
-   before_boxes=dialog.locator('[class*=messageMessageBoxmessageBox]');before=before_boxes.count()
-   def latest(boxes):
-    return boxes.nth(boxes.evaluate_all('(es)=>es.reduce((j,e,i)=>e.getBoundingClientRect().top>es[j].getBoundingClientRect().top?i:j,0)'))
-   before_tail=latest(before_boxes).locator('[data-e2e=msg-item-content]').inner_text().strip() if before else ''
-   before_self=bool(latest(before_boxes).locator('[class*=isFromMe]').count()) if before else False
+   # The outer box also contains the platform's read receipt. Match only bubble text.
+   def normal(value):return re.sub(r'[\s\u200b\u2060\ufeff]+','',value)
+   def matching():
+    rows=dialog.locator('[class*=messageMessageBoxmessageBox]').evaluate_all('''es=>es.filter(e=>e.querySelector('[class*=isFromMe]')&&!e.querySelector('[class*=fail i],[class*=error i],[class*=resend i]')).map(e=>{
+      const node=e.querySelector('[class*=TextMessageTexttextInnerContent]')||e.querySelector('[class*=MessageItemTextbubbleContent]')||e.querySelector('[data-e2e=msg-item-content]');
+      return node?.innerText||'';
+    })''')
+    return sum(normal(row)==normal(text) for row in rows)
+   before=matching()
    editor.press('Enter',timeout=5000)
    for _ in range(30):
-    boxes=dialog.locator('[class*=messageMessageBoxmessageBox]')
-    if boxes.count() and (boxes.count()>before or before_tail!=text.strip() or not before_self):
-     last=latest(boxes)
-     if last.locator('[class*=isFromMe]').count() and last.locator('[data-e2e="msg-item-content"]').inner_text().strip()==text.strip():
-      print(json.dumps({'status':'sent','recipientVerified':True}));sys.exit(0)
-    page.wait_for_timeout(300)
+    if matching()>before:
+     print(json.dumps({'status':'sent','recipientVerified':True}));sys.exit(0)
+    page.wait_for_timeout(350)
    fail('私信发送结果待核实，请检查会话；系统不会重试')
   if action in ['read','status']:
    page=next((x for x in c.pages if x.url.startswith('https://www.douyin.com/')),None)
