@@ -5,16 +5,26 @@ module.exports=function({kv,readBody,json,fail,isBusy,complete,models}) {
     return {baseUrl:'',key:'',model:'',memory:true,...b,slot,cacheEnabled:b.cacheEnabled!==false,maxTokens:Number.isInteger(b.maxTokens)&&b.maxTokens>=256&&b.maxTokens<=4000?b.maxTokens:2048};
   };
   const active=()=>kv.get('chatRoute',config().chat?'backup':'subscription');
-  const selected=()=>config(['backup2','backup3'].includes(active())?active():'backup');
-  const ready=b=>!!(b.baseUrl&&b.key&&b.model);
+  const selected=()=>active()==='chatgpt'?{slot:'chatgpt',memory:true,model:kv.get('planModel',''),maxTokens:512}:config(['backup2','backup3'].includes(active())?active():'backup');
+  const ready=b=>b.slot==='chatgpt'||!!(b.baseUrl&&b.key&&b.model);
   const publicConfig=slot=>{const {key,...b}=config(slot);return {...b,chat:active()===slot,hasKey:!!key,cacheUsage:kv.get('cacheUsage:'+slot,null)};};
   async function route(req,res,url) {
     const p=url.pathname;
+    if(p==='/api/chatgpt/models'&&req.method==='GET'){
+      try{const {models}=await require('./chatgpt-plan.cjs').call({action:'models'});json(res,200,{models});return true}
+      catch{throw fail(409,'请先在自己的电脑上连接 ChatGPT 订阅。没有切换聊天线路。')}
+    }
     if(p==='/api/chat-route'&&req.method==='PUT') {
       const b=await readBody(req);
-      if(!['subscription','backup','backup2','backup3'].includes(b.route))throw fail(400,'请选择一条聊天线路');
+      if(!['subscription','chatgpt','backup','backup2','backup3'].includes(b.route))throw fail(400,'请选择一条聊天线路');
       if(isBusy())throw fail(409,'等当前回复或记忆整理结束后再切换线路');
-      if(b.route!=='subscription'&&!ready(config(b.route)))throw fail(400,'先保存这条线路的地址、Key 和模型');
+      if(b.route==='chatgpt'){
+        let catalog;
+        try{catalog=await require('./chatgpt-plan.cjs').call({action:'models'})}catch{throw fail(409,'ChatGPT 连接不可用，已保留原线路')}
+        if(!catalog.models.some(m=>m.slug===b.model))throw fail(400,'请先选择授权账号可用的模型');
+        if(isBusy())throw fail(409,'请等当前回复结束');
+        kv.set('planModel',b.model);
+      }else if(b.route!=='subscription'&&!ready(config(b.route)))throw fail(400,'先保存这条线路的地址、Key 和模型');
       kv.set('chatRoute',b.route);json(res,200,{route:active()});return true;
     }
     const m=/^\/api\/(backup[23]?)(?:\/(models|test))?$/.exec(p);if(!m)return false;

@@ -1,7 +1,7 @@
 {
-  "snapshot": "20261228T131726Z",
+  "snapshot": "20261228T154800Z",
   "sha256": {
-    "server.js": "b327551bcfe9a44c32eaf8b62b9d26109a2db5b376790c3ab0fd33a0a405c9b6",
+    "server.js": "5d4f92e06bb66275176155d6e8e7d21f2abcd2f93ca82d655b9495b9c10a1330",
     "claude.js": "3edaa7a18ad3ffa63756c7ecf26850dd771cd3541aec1a568cff4f28b118159b",
     "emotion.js": "8ae00116d607caf7be43d0020c446a171c2ea554fb135b83f4539f63f7e1cd3a",
     "reading.js": "32e6ff3db5029304a3c43655b0063963c139f8bfd1784521e5ce49606dbfb896",
@@ -12,14 +12,14 @@
     "parse_epub.py": "a2e89f4171cfece967d00492e3dc3423670b6e4f7ef79a342b93a9a5cd3d536b",
     "sticker-thumbnail.py": "60e3fbe2e02fead71cd8d6e73764b76a0770f3b05036440fcd7416cbc392cf38",
     "hooks/hook.cjs": "ffd42e2283c5de9e83334070fec61002b45d23f7f397c1f2c47d497446b5c2fe",
-    "public/app.js": "ab30ac76bb47aa0817140dbcab820d4c69c239e236d5b66a8e513f01e9d84b51",
+    "public/app.js": "6abf2d139e322007c10559d192b688810bb1d625b989bacf1a5cb1d3ec9c5d42",
     "public/bunny.js": "ec5286246c86b04ef411c7331d09056856d20b7580ce111dc854cac098998427",
     "public/fonts/cormorant-500.woff2": "8197bf53615ddc8c423f444c7f0eec63b7fa0ba093fcfbec60dfdd28429b0fc8",
     "public/fonts/cormorant-500i.woff2": "4fb55a7a6d564d428061fe12c82c896264bcc8b7f0b52840bf88e0db5b91256f",
     "public/fonts/cormorant-600.woff2": "ae062b6d5ae308e7edf61b28b07b9984bbb6e961b1f34d9b2c2f4389c33f21ea",
     "public/fonts/pinyon.woff2": "3e1f69a201572cad4aabea7ccf720f093a7dbc005380b2a1b89e0b94476d3e42",
     "public/icon.svg": "df206819b8c6dfa895069b527d5241d1145785c50d2035d88e03fcda2c48db84",
-    "public/index.html": "8f8cab622712aa12c405ed30aded607117429bf7326af9f60a8deb38dba72996",
+    "public/index.html": "35097feb4d035863c926294742aced8f1b1e5137319453dc8f235005a7e35a6e",
     "public/life.css": "abb66a99b2e3203d977cc5510ebb910ceb837a9d0d966e4c7ced9a84461dd831",
     "public/life.js": "466f80e38d2420abe439da2fb9b1351979e3cdd738befec14a82bb6181a8bf26",
     "public/manifest.webmanifest": "ad390927a17951cbcc809892ceab23b8978607bf5315cd32e17ba0184a350290",
@@ -49,12 +49,12 @@
     "public/backgrounds/moon.jpg": "3bbc5d4780f3e1cad036781f99ef32f6af7cfe5448b6423a05f612d3791be5ae",
     "public/backgrounds/sage.jpg": "cdea24d86689df55634bbe8b64d411fda561124d79844c468a3e05b10cc3af38",
     "public/reply-bubbles.js": "1900035cd74349fd0f18cb405555c5fd89498517997d123bd12f44f3c9910014",
-    "chat-routes.js": "0b89a15a661ae10711937daf8c5dd967740e633f4a1907598f1875a73083f91a",
+    "chat-routes.js": "2d244782ea9a644967b00ae175584879dc1f6ddf86543b53c0c8d43b9a82b1ab",
     "presence.js": "a2d3dbe67b923c8f7e3bb7e084e0751f38f81b792ae51d96b6ffad5a6e2b8066",
     "public/presence.js": "c6aad295432f642797dba903efe302ac90abf900928185efa15e6c783e7c84f8",
     "reply-format.js": "41f1ce8793cf0adc8232a178fabffe93e9164c066bbf94233321d30461759260",
     "chat-history.js": "f3d1a79c6737eee670a6289b2eba40c68c3ed2fd5d07d45eaf2290d9b7d1ddfe",
-    "app-capabilities.js": "66657e703d17ce125758f5b36f6f8586f470e4c44368bad5ee8671cf1f3e714c",
+    "app-capabilities.js": "9edd3e635a8808a0f7115222391b897fe500fe5585d3fce9bc1ffe7aeaf2b7ca",
     "prompt-cache.js": "0608565f022851870fee77f452af9ed0834e7f66100198905ca3bed331220706",
     "worldbook.js": "1b5882b58cf29ab95578c5dcf908d76874622d3f2eae49655ca75ebd8b37e174",
     "public/worldbook.js": "eb71724c88c256ead1405da772cf9469e7e32a121090f9fbee0011566b18fd9c",
@@ -67,7 +67,9 @@
     "circle.js": "1aa0b4c59acfe09ab090cba40995c8babb5f31764dccf5a92beb9f893305fd37",
     "public/circle.js": "a21cdeb3fa961056e75e8c61e63a0715187520cf0ad76c4ec703a4f79b3ec4ca",
     "public/settings-circle.css": "7c0a5244a20147ba8f3291d8d45713f7d7a53ca694ea5fc61df94011a17b26f4",
-    "dy-tools.js": "f7ede269fc442926f13ca6e691a746176507c51b36615ea66a92dab83ad8ac95"
+    "dy-tools.js": "f7ede269fc442926f13ca6e691a746176507c51b36615ea66a92dab83ad8ac95",
+    "chatgpt-plan.cjs": "bc54314b119e3b1565cda7e711c0263a5a3f6a692e43657844eeca025f976e9d",
+    "plan-relay.cjs": "1b4a6a361fa66febbc8eb35e453378697e2a090019b7140a0b5e012b98579067"
   },
   "pythonDependencies": {
     "pillow": "12.3.0"

@@ -93,6 +93,15 @@ async function askClaude(body, { excludeId, onDelta, onStatus, environment } = {
 async function backupComplete(messages, b = backup(), environment) {
   if(!chatRoutes.ready(b))throw new Error('当前线路没有完整配置，请先保存地址、Key 和模型');
   const context=appKnowledge(environment)+await presence.context(environment);
+  if(b.slot==='chatgpt'){
+    const plan=require('./chatgpt-plan.cjs');
+    const parts=messages.map(m=>({...m}));
+    if(parts[0]?.role!=='system')parts.unshift({role:'system',content:''});
+    parts[0]._runtimeContext=(parts[0]._runtimeContext||'')+context;
+    const result=await plan.call({action:'respond',request:plan.payload(parts,b.model)});
+    if(!result.text?.trim())throw Error('ChatGPT 未返回正文');
+    return result.text;
+  }
   messages=require('./prompt-cache').prepare(messages,b,context,environment);
   const res = await fetch(b.baseUrl.replace(/\/+$/, '') + '/chat/completions', {
     method: 'POST', signal: AbortSignal.timeout(120000),
@@ -196,7 +205,7 @@ async function generateReply() {
     if (backup().chat) {
       if(!backupReady())throw new Error('所选备用线路尚未配置完整，请在设置中检查');
       emit({ type: 'status', text: '在想…' });
-      text = await backupChat(last, candyContext); src = ['backup2','backup3'].includes(chatRoutes.active())?chatRoutes.active():'backup';
+      text = await backupChat(last, candyContext); src = ['chatgpt','backup2','backup3'].includes(chatRoutes.active())?chatRoutes.active():'backup';
     } else {
       const current = last.turn_id ? db.prepare('SELECT * FROM messages WHERE archived=0 AND turn_id = ? ORDER BY id').all(last.turn_id) : [last];
       const body = '【角色状态】你们设定的小状态是“' + lifeSystem.prefs().mood + '”，仅作角色表达，不代表真实感受。\n' + current.map(m => chatDescription(m)).join('\n') + (last.image ? `\n（图片首帧在：${path.join(UPLOADS, stickerSystem.thumbnail(last))}）` : '') + stickerSystem.prompt() + candyContext;
@@ -206,7 +215,7 @@ async function generateReply() {
       } catch (e) {
         if (!backupReady() || partial) throw e;
         emit({ type: 'status', text: '订阅那边没回应，改走备用线路…' });
-        text = await backupChat(last, candyContext); src = ['backup2','backup3'].includes(chatRoutes.active())?chatRoutes.active():'backup';
+        text = await backupChat(last, candyContext); src = ['chatgpt','backup2','backup3'].includes(chatRoutes.active())?chatRoutes.active():'backup';
       }
     }
     const reply = stickerSystem.decode(text);
@@ -325,7 +334,9 @@ async function fold(manual) {
     const p = profile();
     const task = `你是「${p.hisName}」，下面是你和她的聊天。请更新你对她和你们这段关系的长期记忆。\n\n已有的记忆：\n${kv.get('memory', '').trim() || '（空）'}\n\n新的聊天片段：\n${part.map(lineOf).join('\n')}\n\n把已有记忆和新片段合并成一份新的记忆：保留她的个人信息、喜好与雷点、你们之间的称呼和约定、重要的事和她当时的心情、还没做完的事。用第一人称，分成几小段，不超过 600 字，旧记忆里仍然成立的内容不要丢。只输出记忆正文。`;
     let text = '';
-    if (backup().memory && backupReady()) { try { text = await backupComplete([{ role: 'user', content: task }]); } catch {} }
+    if(chatRoutes.active()==='chatgpt')text=await backupComplete([{role:'user',content:task}],backup(),{isolated:true,proactive:true,allowWeather:false});
+    else if (backup().memory && backupReady()) { try { text = await backupComplete([{ role: 'user', content: task }]); } catch {} }
+    if (!text&&chatRoutes.active()==='chatgpt')throw Error('ChatGPT 暂时无法整理记忆');
     if (!text) text = (await askClaude('【系统任务】' + task)).text;
     kv.set('memory', text.trim());
     kv.set('memUpTo', part[part.length - 1].id);
