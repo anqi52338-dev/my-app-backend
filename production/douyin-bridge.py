@@ -24,10 +24,29 @@ try:
    login=page.locator('[id^="login-full-panel"],[id^="login-full-panel"] > *')
    if any(login.nth(i).is_visible() for i in range(login.count())):fail('抖音需要重新登录或身份验证，私信已暂停；请在服务器桌面完成后保存开关恢复')
    if '验证码' in page.title():fail('抖音私信需要人工验证，自动回复已暂停')
-   entry=page.locator('[data-e2e="im-entry"]');entry.wait_for(timeout=15000)
    dialog=page.locator('[data-e2e="im-dialog"]')
-   if not dialog.count() or not dialog.is_visible():entry.first.click(timeout=5000)
-   dialog.wait_for(state='visible',timeout=10000)
+   for attempt in range(2):
+    try:
+     if dialog.is_visible():break
+     STAGE='等待私信入口'
+     entry=page.locator('[data-e2e="im-entry"]').first
+     entry.wait_for(state='visible',timeout=18000)
+     page.evaluate("document.querySelectorAll('video').forEach(v=>v.pause())")
+     STAGE='展开私信面板'
+     if not dialog.is_visible():entry.click(timeout=12000)
+     dialog.wait_for(state='visible',timeout=12000)
+     break
+    except Exception:
+     if dialog.is_visible():break
+     if '验证' in page.title() or page.locator('iframe[src*=captcha]:visible,[id^=login-full-panel]:visible,[id^=login-full-panel] > *:visible').count():
+      fail('抖音需要重新登录或身份验证，请到服务器浏览器完成')
+     if attempt or action=='dm-send':raise
+     if page.evaluate("Array.from(document.querySelectorAll('[contenteditable=true],textarea')).some(e=>(e.value||e.innerText||'').trim())"):
+      fail('抖音页面有草稿，未刷新，请在服务器浏览器检查')
+     STAGE='重新加载私信页面'
+     page.goto('https://www.douyin.com/',wait_until='commit',timeout=20000)
+     page.wait_for_timeout(5000)
+   STAGE='等待联系人列表'
    cancel=dialog.locator('[class*=search_cancel]')
    if cancel.count() and cancel.is_visible():cancel.click(timeout=3000)
    STAGE='查找联系人';contacts=dialog.locator('[data-e2e="conversation-item"]')
@@ -71,13 +90,15 @@ try:
    STAGE='核验联系人';
    if not verified:fail('未能核验本人会话，不会向其他人回复。'+identity_error)
    if action in ['dm-bind','dm-read']:
-    STAGE='读取本人新消息';messages=dialog.locator('[class*=messageMessageBoxmessageBox]').evaluate_all(r'''(es)=>es.slice(-30).map(e=>{const box=e.querySelector('[data-e2e="msg-item-content"]');return {fromSelf:!!e.querySelector('[class*=isFromMe]'),text:box?(box.innerText||'').trim().slice(0,8000):'',links:box?[...box.querySelectorAll('a[href]')].map(a=>a.href).filter(h=>/^https:\/\/www\.douyin\.com\/(video|note)\/\d+/.test(h)):[],media:!!box?.querySelector('img,video')}})''')
+    STAGE='读取本人新消息';boxes=dialog.locator('[class*=messageMessageBoxmessageBox]')
+    reversed_dom=boxes.evaluate_all('(es)=>es.length>1&&es[0].getBoundingClientRect().top>es[es.length-1].getBoundingClientRect().top')
+    messages=boxes.evaluate_all(r'''(es)=>es.sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top).slice(-30).map(e=>{const box=e.querySelector('[data-e2e="msg-item-content"]');return {fromSelf:!!e.querySelector('[class*=isFromMe]'),text:box?(box.innerText||'').trim().slice(0,8000):'',links:box?[...box.querySelectorAll('a[href]')].map(a=>a.href).filter(h=>/^https:\/\/www\.douyin\.com\/(video|note)\/\d+/.test(h)):[],media:!!box?.querySelector('img,video')}})''')
     for m in messages:
      for link in m.pop('links',[]):
       if link not in m['text']:m['text']+='\n'+link
      if not m['text'] and m['media']:m['text']='[图片或表情，未读取原始媒体]'
      m['signature']=hashlib.sha256(json.dumps([m['fromSelf'],m['text'],m['media']],ensure_ascii=False).encode()).hexdigest()
-    print(json.dumps({'identity':verified,'messages':messages},ensure_ascii=False));sys.exit(0)
+    print(json.dumps({'identity':verified,'messages':messages,'reversedDom':reversed_dom},ensure_ascii=False));sys.exit(0)
    text=BODY.get('text','')
    if not isinstance(text,str) or not text.strip() or len(text)>2000:fail('私信正文需要 1～2000 字')
    STAGE='准备私信输入';editor=dialog.locator('[contenteditable=true]').last
@@ -88,13 +109,15 @@ try:
    if BODY.get('dryRun'):
     editor.fill('');print(json.dumps({'status':'prepared','recipientVerified':True}));sys.exit(0)
    before_boxes=dialog.locator('[class*=messageMessageBoxmessageBox]');before=before_boxes.count()
-   before_tail=before_boxes.last.locator('[data-e2e=msg-item-content]').inner_text().strip() if before else ''
-   before_self=bool(before_boxes.last.locator('[class*=isFromMe]').count()) if before else False
+   def latest(boxes):
+    return boxes.nth(boxes.evaluate_all('(es)=>es.reduce((j,e,i)=>e.getBoundingClientRect().top>es[j].getBoundingClientRect().top?i:j,0)'))
+   before_tail=latest(before_boxes).locator('[data-e2e=msg-item-content]').inner_text().strip() if before else ''
+   before_self=bool(latest(before_boxes).locator('[class*=isFromMe]').count()) if before else False
    editor.press('Enter',timeout=5000)
    for _ in range(30):
     boxes=dialog.locator('[class*=messageMessageBoxmessageBox]')
     if boxes.count() and (boxes.count()>before or before_tail!=text.strip() or not before_self):
-     last=boxes.last
+     last=latest(boxes)
      if last.locator('[class*=isFromMe]').count() and last.locator('[data-e2e="msg-item-content"]').inner_text().strip()==text.strip():
       print(json.dumps({'status':'sent','recipientVerified':True}));sys.exit(0)
     page.wait_for_timeout(300)
