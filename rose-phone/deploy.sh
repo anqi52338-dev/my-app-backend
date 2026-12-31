@@ -15,5 +15,6 @@ fi
 install -o root -g root -m 0644 rose-phone.service /etc/systemd/system/rose-phone.service
 systemctl daemon-reload
 systemctl enable --now rose-phone.service
+systemctl restart rose-phone.service
 systemctl is-active rose-phone.service
 curl --fail --silent http://127.0.0.1:3101/health
