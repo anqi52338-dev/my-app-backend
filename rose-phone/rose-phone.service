@@ -1,0 +1,22 @@
+[Unit]
+Description=Rose Phone isolated backend
+After=network.target
+
+[Service]
+Type=simple
+User=rosephone
+Group=rosephone
+EnvironmentFile=/etc/rose-phone.env
+WorkingDirectory=/opt/rose-phone
+ExecStart=/usr/bin/node /opt/rose-phone/server.cjs
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/rose-phone
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
