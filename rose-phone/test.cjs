@@ -31,6 +31,10 @@ async function main(){
   assert.equal((await call('/events','POST',{kind:'chat',payload:{text:'bob allowed'}},y)).code,201);
   assert.equal((await call('/me','GET')).code,401);
   assert.equal((await call('/auth/register','POST',{username:'bad',password:'bad-password-123',invite:'wrong'})).code,400);
+  const native=await fetch(base+'/health',{headers:{Origin:'https://appassets.androidplatform.net'}});
+  assert.equal(native.headers.get('access-control-allow-origin'),'https://appassets.androidplatform.net');
+  const foreign=await fetch(base+'/health',{headers:{Origin:'https://example.org'}});
+  assert.equal(foreign.status,403);
   console.log('Rose account, auth, snapshot conflict and cross-user isolation passed');
  }finally{await new Promise(ok=>server.close(ok));db.close();fs.rmSync(process.env.ROSE_DATA,{recursive:true,force:true})}
 }

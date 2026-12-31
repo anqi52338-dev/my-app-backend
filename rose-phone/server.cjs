@@ -7,7 +7,7 @@ const crypto=require('node:crypto');
 const {DatabaseSync}=require('node:sqlite');
 const port=Number(process.env.ROSE_PORT||3101);
 const dataDir=process.env.ROSE_DATA||path.join(__dirname,'data');
-const origin=process.env.ROSE_ORIGIN||'https://anqi52338-dev.github.io';
+const origins=new Set([process.env.ROSE_ORIGIN||'https://anqi52338-dev.github.io','https://appassets.androidplatform.net']);
 const invite=process.env.ROSE_INVITE||'';
 if(!invite||invite.length<24)throw Error('ROSE_INVITE must be configured');
 fs.mkdirSync(dataDir,{recursive:true,mode:0o700});
@@ -24,13 +24,13 @@ const digest=x=>crypto.createHash('sha256').update(x).digest('hex');
 const equal=(a,b)=>{const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&crypto.timingSafeEqual(x,y)};
 const attempts=new Map();
 function throttle(req){const ip=req.socket.remoteAddress||'unknown',now=Date.now(),recent=(attempts.get(ip)||[]).filter(t=>t>now-600000);if(recent.length>=12)throw fail(429,'尝试过于频繁');recent.push(now);attempts.set(ip,recent)}
-function headers(req){return {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Access-Control-Allow-Origin':origin,'Vary':'Origin','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Allow-Methods':'GET, POST, PUT, OPTIONS'};}
+function headers(req){return {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Access-Control-Allow-Origin':req.headers.origin&&origins.has(req.headers.origin)?req.headers.origin:'null','Vary':'Origin','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Allow-Methods':'GET, POST, PUT, OPTIONS'};}
 function json(req,res,code,obj){res.writeHead(code,headers(req));res.end(JSON.stringify(obj));}
 function body(req){return new Promise((resolve,reject)=>{let size=0,parts=[];req.on('data',c=>{size+=c.length;if(size>2_000_000){reject(fail(413,'数据过大'));req.destroy()}else parts.push(c)});req.on('end',()=>{try{resolve(JSON.parse(Buffer.concat(parts).toString('utf8')))}catch{reject(fail(400,'JSON 格式错误'))}});req.on('error',reject)})}
 function auth(req){const token=/^Bearer ([a-f0-9]{64})$/.exec(req.headers.authorization||'')?.[1];if(!token)throw fail(401,'请登录');const row=db.prepare('SELECT user_id FROM sessions WHERE hash=? AND expires>?').get(digest(token),Date.now());if(!row)throw fail(401,'登录已过期');return row.user_id}
 function session(req,res,id){const token=crypto.randomBytes(32).toString('hex');db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(digest(token),id,Date.now()+30*86400000);json(req,res,200,{token})}
 async function route(req,res){
- if(req.headers.origin&&req.headers.origin!==origin)throw fail(403,'来源不允许');
+ if(req.headers.origin&&!origins.has(req.headers.origin))throw fail(403,'来源不允许');
  if(req.method==='OPTIONS'){res.writeHead(204,headers(req));return res.end()}
  const pathname=new URL(req.url,'http://127.0.0.1').pathname;
  if(pathname==='/health'&&req.method==='GET')return json(req,res,200,{ok:true});
